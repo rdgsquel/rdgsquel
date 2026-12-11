@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generateWAMessageFromContent, proto } from '@whiskeysockets/baileys';
 import webp from 'node-webpmux';
+import { createGate } from '../src/gate.js';
 import { soundSticker } from '../src/sound.js';
 import { buildExif, toSticker } from '../src/sticker.js';
 import { findUrl } from '../src/links.js';
@@ -60,4 +61,14 @@ test('ajuste do Baileys reconhece figurinha com som', () => {
   const code = "import('@whiskeysockets/baileys').then((b) => console.log(Object.keys(b.normalizeMessageContent({ audioStickerMessage: { message: { stickerMessage: {} } } }))[0]))";
   assert.equal(execFileSync(process.execPath, ['-e', code]).toString().trim(), 'stickerMessage');
   assert.match(readFileSync('node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js', 'utf8'), /message\.audioStickerMessage\?\.message/);
+});
+
+test('cada pedido é atendido uma vez só, e os antigos são ignorados', () => {
+  const gate = createGate(1000);
+  const msg = (id, messageTimestamp) => ({ key: { remoteJid: 'g', id }, messageTimestamp });
+  assert.equal(gate.accept(msg('novo', 1005)), true);
+  assert.equal(gate.accept(msg('novo', 1005)), false);
+  assert.equal(gate.accept(msg('antigo', 500)), false);
+  gate.skip(msg('atrasado', 500));
+  assert.equal(gate.accept(msg('atrasado', 1010)), false);
 });

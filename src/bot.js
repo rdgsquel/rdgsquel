@@ -5,12 +5,14 @@ import makeWASocket, {
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import { config } from './config.js';
+import { createGate } from './gate.js';
 import { fetchFromUrl, findUrl } from './links.js';
 import { soundSticker } from './sound.js';
 import { toSticker } from './sticker.js';
 
 const logger = pino({ level: 'warn' });
 const groupNames = new Map();
+const gate = createGate();
 
 function unwrap(m) {
   while (m) {
@@ -78,7 +80,7 @@ async function handle(sock, msg) {
   if (!(await allowed(sock, jid))) return;
 
   const input = detect(c, text);
-  if (!input) return;
+  if (!input || !gate.accept(msg)) return;
 
   await react(sock, jid, msg.key, '⏳');
   try {
@@ -123,7 +125,10 @@ export async function startBot() {
     }
   });
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
+    if (type !== 'notify') {
+      messages.forEach(gate.skip);
+      return;
+    }
     for (const m of messages) await handle(sock, m).catch((e) => console.error('[bot] erro:', e.message));
   });
 }
