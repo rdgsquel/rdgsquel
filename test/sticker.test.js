@@ -2,13 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdtempSync } from 'node:fs';
+import { existsSync, readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generateWAMessageFromContent, proto } from '@whiskeysockets/baileys';
 import webp from 'node-webpmux';
 import { actionFor, listenKeys, UPDATE_CODE } from '../src/keys.js';
 import { createGate } from '../src/gate.js';
+import { resetLogin } from '../src/login.js';
 import { soundSticker } from '../src/sound.js';
 import { buildExif, toSticker } from '../src/sticker.js';
 import { findUrl } from '../src/links.js';
@@ -94,4 +95,27 @@ test('Enter atualiza, Esc fecha e as outras teclas não fazem nada', () => {
   stdin.emit('data', '\r');
   stdin.emit('data', '\x1b');
   assert.deepEqual(codes, [UPDATE_CODE, 0]);
+});
+
+test('Q só gera QR novo na segunda vez', async () => {
+  const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, setEncoding() {} });
+  const codes = [];
+  let resets = 0;
+  listenKeys(stdin, (c) => codes.push(c), async () => { resets += 1; });
+  stdin.emit('data', 'q');
+  await new Promise(setImmediate);
+  assert.deepEqual([resets, codes], [0, []]);
+  stdin.emit('data', 'Q');
+  stdin.emit('data', 'Q');
+  await new Promise(setImmediate);
+  assert.deepEqual([resets, codes], [1, [UPDATE_CODE]]);
+});
+
+test('login é apagado mesmo se desconectar falhar ou travar', async () => {
+  for (const logout of [async () => {}, async () => { throw new Error('sem internet'); }, () => new Promise(() => {})]) {
+    const auth = mkdtempSync(join(tmpdir(), 'auth-'));
+    writeFileSync(join(auth, 'creds.json'), '{}');
+    await resetLogin(logout, auth, 100);
+    assert.equal(existsSync(auth), false);
+  }
 });

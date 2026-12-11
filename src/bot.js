@@ -7,12 +7,15 @@ import qrcode from 'qrcode-terminal';
 import { config } from './config.js';
 import { createGate } from './gate.js';
 import { fetchFromUrl, findUrl } from './links.js';
+import { AUTH_DIR } from './login.js';
 import { soundSticker } from './sound.js';
 import { toSticker } from './sticker.js';
 
 const logger = pino({ level: 'warn' });
 const groupNames = new Map();
 const gate = createGate();
+let current = null;
+let leaving = false;
 
 function unwrap(m) {
   while (m) {
@@ -103,10 +106,18 @@ async function handle(sock, msg) {
   }
 }
 
+/** Remove o bot dos aparelhos conectados do número atual. */
+export async function logout() {
+  leaving = true;
+  await current?.logout();
+}
+
 export async function startBot() {
-  const { state, saveCreds } = await useMultiFileAuthState('auth_info');
+  if (leaving) return;
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const { version } = await fetchLatestBaileysVersion();
   const sock = makeWASocket({ version, logger, auth: state });
+  current = sock;
 
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
@@ -115,10 +126,10 @@ export async function startBot() {
       qrcode.generate(qr, { small: true });
     }
     if (connection === 'open') console.log('[bot] conectado ✅');
-    if (connection === 'close') {
+    if (connection === 'close' && !leaving) {
       const code = lastDisconnect?.error?.output?.statusCode;
       if (code === DisconnectReason.loggedOut) {
-        console.log('[bot] deslogado. Apague a pasta auth_info e rode de novo.');
+        console.log('[bot] deslogado. Aperte Q duas vezes para gerar um QR novo.');
       } else {
         setTimeout(() => startBot().catch(console.error), 3000);
       }
