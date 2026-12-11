@@ -11,8 +11,14 @@ const LIMIT_STATIC = 100 * 1024; // limite do WhatsApp p/ figurinha estática
 const LIMIT_ANIM = 500 * 1024; // limite p/ animada
 const MAX_SECONDS = 30; // limite de som do WhatsApp
 
-// Vídeo inteiro: para caber no limite, baixa a qualidade em vez de cortar o tempo. [fps, qualidade, nitidez]
-const LADDER = [[15, 60, 512], [12, 40, 512], [10, 25, 512], [10, 20, 384], [8, 15, 320], [6, 10, 256], [5, 5, 192], [4, 1, 160]];
+const SAMPLE_FRAMES = 12;
+
+// Da melhor para a pior: [quadros por segundo, qualidade, nitidez]. O vídeo nunca é cortado para caber.
+const LADDER = [
+  [15, 80, 512], [15, 60, 512], [12, 60, 512], [12, 40, 512], [10, 40, 512], [10, 25, 512], [10, 15, 512],
+  [10, 10, 512], [10, 10, 448], [10, 10, 384], [8, 12, 384], [8, 12, 320], [8, 10, 256], [6, 12, 320],
+  [6, 10, 256], [5, 10, 256], [5, 5, 224], [5, 5, 192], [4, 1, 160],
+];
 
 /** EXIF com nome do pacote/autor no formato que o WhatsApp lê. */
 export function buildExif(pack, author) {
@@ -44,11 +50,11 @@ async function probe(file) {
 /**
  * Converte imagem/vídeo/GIF em figurinha WebP.
  * @param {Buffer} input
- * @param {{animated: boolean, ext?: string, pack?: string, author?: string}} o
+ * @param {{animated: boolean, ext?: string, pack?: string, author?: string, limit?: number}} o
  * @returns {Promise<{sticker: Buffer, audio: Buffer|null, seconds: number}>} audio só existe se o vídeo tiver som
  */
 export async function toSticker(input, o) {
-  const { animated, ext = animated ? 'mp4' : 'png', pack = 'Figurinhas', author = 'bot' } = o;
+  const { animated, ext = animated ? 'mp4' : 'png', pack = 'Figurinhas', author = 'bot', limit = LIMIT_ANIM } = o;
   const dir = await mkdtemp(join(tmpdir(), 'stk-'));
   const inPath = join(dir, `in.${ext}`);
   const outPath = join(dir, 'out.webp');
@@ -67,15 +73,28 @@ export async function toSticker(input, o) {
     } else {
       const info = await probe(inPath);
       seconds = Math.min(MAX_SECONDS, info.duration);
-      const start = seconds <= 5 ? 0 : seconds <= 8 ? 1 : seconds <= 15 ? 2 : 3;
-      for (const [fps, q, size] of LADDER.slice(start)) {
-        const vf = `fps=${fps},scale=${size}:${size}:force_original_aspect_ratio=decrease,${filter}`;
+      const encode = async ([fps, q, size], rate = fps) => {
+        const vf = `fps=${rate},scale=${size}:${size}:force_original_aspect_ratio=decrease,${filter}`;
         await run('ffmpeg', ['-y', '-t', String(seconds), '-i', inPath, '-vf', vf, '-an',
           '-c:v', 'libwebp', '-loop', '0', '-q:v', String(q), '-fps_mode', 'passthrough', outPath]);
-        out = await readFile(outPath);
-        if (out.length <= LIMIT_ANIM) break;
+        return readFile(outPath);
+      };
+      // O tamanho é proporcional aos quadros: uma amostra mostra o que cabe sem converter tudo várias vezes.
+      const fits = async (step) => {
+        const rate = Math.min(step[0], SAMPLE_FRAMES / seconds);
+        return (await encode(step, rate)).length * (step[0] / rate) <= limit * 0.96;
+      };
+      let lo = 0;
+      let hi = LADDER.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (await fits(LADDER[mid])) hi = mid; else lo = mid + 1;
       }
-      if (out.length > LIMIT_ANIM) throw new Error('o vídeo é pesado demais para virar figurinha');
+      for (const step of LADDER.slice(lo)) {
+        out = await encode(step);
+        if (out.length <= limit) break;
+      }
+      if (out.length > limit) throw new Error('o vídeo é pesado demais para virar figurinha');
       if (info.hasAudio) {
         const audioPath = join(dir, 'out.ogg');
         await run('ffmpeg', ['-y', '-t', String(seconds), '-i', inPath, '-vn', '-ac', '1', '-ar', '48000',
