@@ -1,5 +1,5 @@
 // O Baileys 7.2.0 ainda não reconhece a figurinha com som (audioStickerMessage) na hora de enviar:
-// sem este ajuste ela sai identificada como texto e não chega. Roda sozinho antes de cada `npm start`.
+// sem este ajuste ela sai identificada como texto e não chega. Roda sozinho toda vez que o bot liga.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 

@@ -24,9 +24,9 @@ Vídeo com som vira **figurinha com som**: ela chega muda e toca ao tocar no íc
 ## Windows (atalhos)
 - **Ligar bot.bat**: dois cliques para ligar (instala tudo na 1ª vez).
 - **Atualizar bot.bat**: baixa a versão mais nova do GitHub (precisa do Git: `winget install Git.Git`). Mantém o login.
-- Para desligar: aperte Enter na janela do bot (ou feche a janela).
+- Na janela do bot: **Enter** baixa a versão nova e liga de novo; **Esc** fecha.
 
 ## Observações
 - Usa a biblioteca não oficial Baileys: use um número secundário se puder (risco de bloqueio).
 - A sessão fica em `auth_info/` — não compartilhe. Para deslogar, apague a pasta.
-- Para ficar 24h no ar, rode num VPS/PC ligado (ex.: `pm2 start src/index.js`).
+- Para ficar 24h no ar, rode num VPS/PC ligado (ex.: `pm2 start src/start.js`).

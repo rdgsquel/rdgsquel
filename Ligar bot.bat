@@ -6,4 +6,4 @@ if not exist node_modules (
   call npm.cmd install
 )
 if not exist .env copy .env.example .env >nul
-call npm.cmd start --silent || pause
+(call npm.cmd start --silent || pause) & exit

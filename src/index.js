@@ -1,4 +1,5 @@
 import { startBot } from './bot.js';
+import { listenKeys } from './keys.js';
 
 startBot().catch((err) => {
   console.error('[bot] erro fatal:', err);
@@ -8,8 +9,4 @@ startBot().catch((err) => {
 // Evita que um erro isolado derrube o bot.
 process.on('unhandledRejection', (e) => console.error('[bot] erro:', e?.message || e));
 
-
-// Apertar Enter na janela desliga o bot.
-if (process.stdin.isTTY) {
-  process.stdin.on('data', () => process.exit(0));
-}
+listenKeys();

@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generateWAMessageFromContent, proto } from '@whiskeysockets/baileys';
 import webp from 'node-webpmux';
+import { actionFor, listenKeys, UPDATE_CODE } from '../src/keys.js';
 import { createGate } from '../src/gate.js';
 import { soundSticker } from '../src/sound.js';
 import { buildExif, toSticker } from '../src/sticker.js';
@@ -71,4 +73,16 @@ test('cada pedido é atendido uma vez só, e os antigos são ignorados', () => {
   assert.equal(gate.accept(msg('antigo', 500)), false);
   gate.skip(msg('atrasado', 500));
   assert.equal(gate.accept(msg('atrasado', 1010)), false);
+});
+
+test('Enter atualiza, Esc fecha e as outras teclas não fazem nada', () => {
+  assert.equal(actionFor('\r'), 'update');
+  assert.equal(actionFor('\x1b'), 'close');
+  for (const key of ['\x1b[A', 'a', ' ']) assert.equal(actionFor(key), null);
+  const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, setEncoding() {} });
+  const codes = [];
+  listenKeys(stdin, (c) => codes.push(c));
+  stdin.emit('data', '\r');
+  stdin.emit('data', '\x1b');
+  assert.deepEqual(codes, [UPDATE_CODE, 0]);
 });
