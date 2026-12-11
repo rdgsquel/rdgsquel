@@ -38,6 +38,15 @@ test('vídeo vira webp animado < 500KB', async () => {
   assert.equal(audio, null);
 });
 
+test('faixa de áudio muda não vira figurinha com som; som baixo vira', async () => {
+  const make = (audio, file, mute) => toSticker(gen(['-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=15', '-f', 'lavfi', '-i', audio,
+    '-t', '2', '-pix_fmt', 'yuv420p'], file), { animated: true, ext: 'mp4', mute });
+  assert.equal((await make('anullsrc=r=44100:cl=stereo', 'mudo.mp4')).audio, null);
+  assert.equal((await make('anoisesrc=a=0.0005', 'chiado.mp4')).audio, null);
+  assert.ok((await make('sine=f=600,volume=-15dB', 'baixo.mp4')).audio);
+  assert.equal((await make('sine=f=600', 'gif.mp4', true)).audio, null); // enviado como GIF
+});
+
 test('vídeo longo com som mantém a duração inteira e o som', async () => {
   const out = await toSticker(gen(['-f', 'lavfi', '-i', 'mandelbrot=size=640x360:rate=30', '-f', 'lavfi', '-i', 'sine=f=600',
     '-t', '12', '-pix_fmt', 'yuv420p'], 's.mp4'), { animated: true, ext: 'mp4' });

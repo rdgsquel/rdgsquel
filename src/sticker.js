@@ -11,6 +11,8 @@ const LIMIT_STATIC = 100 * 1024; // limite do WhatsApp p/ figurinha estática
 const LIMIT_ANIM = 500 * 1024; // limite p/ animada
 const MAX_SECONDS = 30; // limite de som do WhatsApp
 
+const SILENCE_DB = -50; // pico abaixo disso = vídeo mudo, mesmo que tenha faixa de áudio
+
 const SAMPLE_FRAMES = 12;
 
 // Da melhor para a pior: [quadros por segundo, qualidade, nitidez]. O vídeo nunca é cortado para caber.
@@ -50,11 +52,11 @@ async function probe(file) {
 /**
  * Converte imagem/vídeo/GIF em figurinha WebP.
  * @param {Buffer} input
- * @param {{animated: boolean, ext?: string, pack?: string, author?: string, limit?: number}} o
- * @returns {Promise<{sticker: Buffer, audio: Buffer|null, seconds: number}>} audio só existe se o vídeo tiver som
+ * @param {{animated: boolean, ext?: string, pack?: string, author?: string, limit?: number, mute?: boolean}} o
+ * @returns {Promise<{sticker: Buffer, audio: Buffer|null, seconds: number}>} audio só existe se der para ouvir algo no vídeo
  */
 export async function toSticker(input, o) {
-  const { animated, ext = animated ? 'mp4' : 'png', pack = 'Figurinhas', author = 'bot', limit = LIMIT_ANIM } = o;
+  const { animated, ext = animated ? 'mp4' : 'png', pack = 'Figurinhas', author = 'bot', limit = LIMIT_ANIM, mute = false } = o;
   const dir = await mkdtemp(join(tmpdir(), 'stk-'));
   const inPath = join(dir, `in.${ext}`);
   const outPath = join(dir, 'out.webp');
@@ -95,11 +97,13 @@ export async function toSticker(input, o) {
         if (out.length <= limit) break;
       }
       if (out.length > limit) throw new Error('o vídeo é pesado demais para virar figurinha');
-      if (info.hasAudio) {
+      if (info.hasAudio && !mute) {
         const audioPath = join(dir, 'out.ogg');
-        await run('ffmpeg', ['-y', '-t', String(seconds), '-i', inPath, '-vn', '-ac', '1', '-ar', '48000',
-          '-c:a', 'libopus', '-b:a', '48k', audioPath]);
-        audio = await readFile(audioPath);
+        const { stderr } = await run('ffmpeg', ['-y', '-t', String(seconds), '-i', inPath, '-vn', '-af', 'volumedetect',
+          '-ac', '1', '-ar', '48000', '-c:a', 'libopus', '-b:a', '48k', audioPath]);
+        // Sem valor (faixa vazia ou "-inf") também conta como mudo.
+        const peak = Number(stderr.match(/max_volume: (-?[\d.]+) dB/)?.[1] ?? -Infinity);
+        if (peak > SILENCE_DB) audio = await readFile(audioPath);
       }
     }
     const img = new webp.Image();

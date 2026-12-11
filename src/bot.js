@@ -46,7 +46,7 @@ async function allowed(sock, jid) {
 /** Identifica o que converter: mídia enviada ou link. */
 function detect(c, text) {
   if (c.imageMessage) return { kind: 'media', animated: false, ext: 'jpg' };
-  if (c.videoMessage) return { kind: 'media', animated: true, ext: 'mp4' };
+  if (c.videoMessage) return { kind: 'media', animated: true, ext: 'mp4', mute: Boolean(c.videoMessage.gifPlayback) };
   const mime = c.documentMessage?.mimetype || '';
   if (mime.startsWith('image/')) {
     const gif = mime === 'image/gif';
@@ -89,7 +89,7 @@ async function handle(sock, msg) {
       : [{ ...input, buffer: await downloadMediaMessage(msg, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage }) }];
     for (const it of items) {
       const out = await toSticker(it.buffer, {
-        animated: it.animated, ext: it.ext, pack: config.pack, author: config.author,
+        animated: it.animated, ext: it.ext, mute: it.mute, pack: config.pack, author: config.author,
       });
       if (out.audio) await sendSound(sock, jid, out, msg);
       else await sock.sendMessage(jid, { sticker: out.sticker }, { quoted: msg });
