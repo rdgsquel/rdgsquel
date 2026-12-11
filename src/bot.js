@@ -129,7 +129,7 @@ export async function startBot() {
     if (connection === 'close' && !leaving) {
       const code = lastDisconnect?.error?.output?.statusCode;
       if (code === DisconnectReason.loggedOut) {
-        console.log('[bot] deslogado. Aperte Q duas vezes para gerar um QR novo.');
+        console.log('[bot] deslogado. Aperte Q para gerar um QR novo.');
       } else {
         setTimeout(() => startBot().catch(console.error), 3000);
       }

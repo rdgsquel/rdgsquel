@@ -97,15 +97,12 @@ test('Enter atualiza, Esc fecha e as outras teclas não fazem nada', () => {
   assert.deepEqual(codes, [UPDATE_CODE, 0]);
 });
 
-test('Q só gera QR novo na segunda vez', async () => {
+test('Q gera QR novo com um toque, sem repetir', async () => {
   const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, setEncoding() {} });
   const codes = [];
   let resets = 0;
   listenKeys(stdin, (c) => codes.push(c), async () => { resets += 1; });
   stdin.emit('data', 'q');
-  await new Promise(setImmediate);
-  assert.deepEqual([resets, codes], [0, []]);
-  stdin.emit('data', 'Q');
   stdin.emit('data', 'Q');
   await new Promise(setImmediate);
   assert.deepEqual([resets, codes], [1, [UPDATE_CODE]]);

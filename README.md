@@ -24,9 +24,9 @@ Vídeo com som vira **figurinha com som**: ela chega muda e toca ao tocar no íc
 ## Windows (atalhos)
 - **Ligar bot.bat**: dois cliques para ligar (instala tudo na 1ª vez).
 - **Atualizar bot.bat**: baixa a versão mais nova do GitHub (precisa do Git: `winget install Git.Git`). Mantém o login.
-- Na janela do bot: **Enter** baixa a versão nova e liga de novo; **Q** (duas vezes) desconecta o número atual e gera um QR novo; **Esc** fecha.
+- Na janela do bot: **Enter** baixa a versão nova e liga de novo; **Q** desconecta o número atual e gera um QR novo; **Esc** fecha.
 
 ## Observações
 - Usa a biblioteca não oficial Baileys: use um número secundário se puder (risco de bloqueio).
-- A sessão fica em `auth_info/` — não compartilhe. Para trocar de número, aperte **Q** duas vezes na janela do bot.
+- A sessão fica em `auth_info/` — não compartilhe. Para trocar de número, aperte **Q** na janela do bot.
 - Para ficar 24h no ar, rode num VPS/PC ligado (ex.: `pm2 start src/start.js`).

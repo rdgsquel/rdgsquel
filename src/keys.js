@@ -8,12 +8,9 @@ export function actionFor(key) {
   return null;
 }
 
-const CONFIRM_MS = 10000;
-
 /** @param {() => Promise<void>} newLogin apaga o login atual; depois o bot religa e mostra o QR */
 export function listenKeys(stdin = process.stdin, exit = process.exit, newLogin = async () => {}) {
   if (!stdin.isTTY) return;
-  let askedAt = 0;
   let busy = false;
   stdin.setRawMode(true);
   stdin.setEncoding('utf8');
@@ -23,11 +20,6 @@ export function listenKeys(stdin = process.stdin, exit = process.exit, newLogin 
     if (busy) return;
     if (action === 'update') exit(UPDATE_CODE);
     if (action !== 'qr') return;
-    if (Date.now() - askedAt > CONFIRM_MS) {
-      askedAt = Date.now();
-      console.log('\n[bot] isso desconecta o número atual. Aperte Q de novo para gerar o QR novo.');
-      return;
-    }
     busy = true;
     console.log('[bot] gerando QR novo...');
     try {
@@ -35,7 +27,6 @@ export function listenKeys(stdin = process.stdin, exit = process.exit, newLogin 
       exit(UPDATE_CODE);
     } catch (e) {
       console.log(`[bot] não consegui apagar o login: ${e.message}`);
-      askedAt = 0;
       busy = false;
     }
   });
