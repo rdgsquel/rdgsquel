@@ -4,6 +4,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { generateWAMessageFromContent, proto } from '@whiskeysockets/baileys';
+import webp from 'node-webpmux';
+import { soundSticker } from '../src/sound.js';
 import { buildExif, toSticker } from '../src/sticker.js';
 import { findUrl } from '../src/links.js';
 
@@ -20,13 +23,41 @@ const dir = mkdtempSync(join(tmpdir(), 't-'));
 const gen = (args, file) => { execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...args, join(dir, file)]); return readFileSync(join(dir, file)); };
 
 test('imagem vira webp 512x512 < 100KB', async () => {
-  const out = await toSticker(gen(['-f', 'lavfi', '-i', 'testsrc=size=800x400', '-frames:v', '1'], 'a.png'), { animated: false, ext: 'png' });
+  const { sticker: out } = await toSticker(gen(['-f', 'lavfi', '-i', 'testsrc=size=800x400', '-frames:v', '1'], 'a.png'), { animated: false, ext: 'png' });
   assert.equal(out.subarray(0, 4).toString(), 'RIFF');
   assert.ok(out.length <= 100 * 1024);
 });
 
 test('vídeo vira webp animado < 500KB', async () => {
-  const out = await toSticker(gen(['-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=30', '-t', '3', '-pix_fmt', 'yuv420p'], 'v.mp4'), { animated: true, ext: 'mp4' });
+  const { sticker: out, audio } = await toSticker(gen(['-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=30', '-t', '3', '-pix_fmt', 'yuv420p'], 'v.mp4'), { animated: true, ext: 'mp4' });
   assert.ok(out.includes(Buffer.from('ANIM')));
   assert.ok(out.length <= 500 * 1024);
+  assert.equal(audio, null);
+});
+
+test('vídeo longo com som mantém a duração inteira e o som', async () => {
+  const out = await toSticker(gen(['-f', 'lavfi', '-i', 'mandelbrot=size=640x360:rate=30', '-f', 'lavfi', '-i', 'sine=f=600',
+    '-t', '12', '-pix_fmt', 'yuv420p'], 's.mp4'), { animated: true, ext: 'mp4' });
+  const img = new webp.Image();
+  await img.load(out.sticker);
+  const ms = img.frames.reduce((t, f) => t + f.delay, 0);
+  assert.ok(Math.abs(ms - 12000) < 300, `durou ${ms} ms`);
+  assert.ok(out.sticker.length <= 500 * 1024);
+  assert.equal(out.audio.subarray(0, 4).toString(), 'OggS');
+
+  const { stickerMessage } = await soundSticker(out, async () => ({ mediaUrl: 'https://x/y', directPath: '/y' }));
+  const quoted = { key: { remoteJid: '1@g.us', id: 'ABC', participant: '3@lid' }, message: { conversation: 'oi' } };
+  const { message } = generateWAMessageFromContent('1@g.us', { stickerMessage }, { userJid: '2@s.whatsapp.net', quoted });
+  const sent = proto.Message.decode(proto.Message.encode(
+    proto.Message.create({ audioStickerMessage: { message } })).finish()).audioStickerMessage.message.stickerMessage;
+  assert.equal(sent.contextInfo.stanzaId, 'ABC');
+  assert.equal(sent.audioMessage.seconds, 12);
+  assert.equal(sent.audioMessage.streamingSidecar.length, 10 * Math.ceil(out.audio.length / 65536));
+});
+
+test('ajuste do Baileys reconhece figurinha com som', () => {
+  execFileSync(process.execPath, ['scripts/patch-baileys.js']);
+  const code = "import('@whiskeysockets/baileys').then((b) => console.log(Object.keys(b.normalizeMessageContent({ audioStickerMessage: { message: { stickerMessage: {} } } }))[0]))";
+  assert.equal(execFileSync(process.execPath, ['-e', code]).toString().trim(), 'stickerMessage');
+  assert.match(readFileSync('node_modules/@whiskeysockets/baileys/lib/Socket/messages-send.js', 'utf8'), /message\.audioStickerMessage\?\.message/);
 });

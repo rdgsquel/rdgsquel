@@ -1,10 +1,12 @@
 import makeWASocket, {
-  DisconnectReason, downloadMediaMessage, fetchLatestBaileysVersion, useMultiFileAuthState,
+  DisconnectReason, downloadMediaMessage, fetchLatestBaileysVersion,
+  generateWAMessageFromContent, useMultiFileAuthState,
 } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
 import { config } from './config.js';
 import { fetchFromUrl, findUrl } from './links.js';
+import { soundSticker } from './sound.js';
 import { toSticker } from './sticker.js';
 
 const logger = pino({ level: 'warn' });
@@ -55,6 +57,12 @@ function detect(c, text) {
 
 const react = (sock, jid, key, text) => sock.sendMessage(jid, { react: { text, key } }).catch(() => {});
 
+async function sendSound(sock, jid, out, quoted) {
+  const content = await soundSticker(out, sock.waUploadToServer);
+  const { key, message } = generateWAMessageFromContent(jid, content, { userJid: sock.user.id, quoted });
+  await sock.relayMessage(jid, { audioStickerMessage: { message } }, { messageId: key.id });
+}
+
 async function handle(sock, msg) {
   const jid = msg.key?.remoteJid;
   if (!jid || jid === 'status@broadcast') return;
@@ -78,10 +86,11 @@ async function handle(sock, msg) {
       ? await fetchFromUrl(input.url, { ytdlp: config.ytdlp })
       : [{ ...input, buffer: await downloadMediaMessage(msg, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage }) }];
     for (const it of items) {
-      const sticker = await toSticker(it.buffer, {
-        animated: it.animated, ext: it.ext, pack: config.pack, author: config.author, maxSeconds: config.maxSeconds,
+      const out = await toSticker(it.buffer, {
+        animated: it.animated, ext: it.ext, pack: config.pack, author: config.author,
       });
-      await sock.sendMessage(jid, { sticker }, { quoted: msg });
+      if (out.audio) await sendSound(sock, jid, out, msg);
+      else await sock.sendMessage(jid, { sticker: out.sticker }, { quoted: msg });
     }
     await react(sock, jid, msg.key, '✅');
   } catch (err) {

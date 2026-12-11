@@ -4,7 +4,7 @@ Mande **imagem, vídeo, GIF ou link** (X/Twitter, Instagram, TikTok, YouTube…)
 
 ## Requisitos
 - Node.js 20+
-- `ffmpeg` com libwebp
+- `ffmpeg` (com `ffprobe`, libwebp e libopus)
 - `yt-dlp` (só para links que não sejam do X): `pip install yt-dlp`
 
 ## Como usar
@@ -18,6 +18,8 @@ npm start
 3. Mande mídia ou link no grupo → ⏳ → figurinha → ✅.
 
 `!id` em qualquer conversa mostra o JID dela (para usar em `ALLOWED_GROUPS`/`ALLOWED_USERS`).
+
+Vídeo com som vira **figurinha com som**: ela chega muda e toca ao tocar no ícone de áudio (precisa do WhatsApp com essa função, que está sendo liberada aos poucos). O vídeo entra inteiro, até 30 segundos; quanto mais longo, menor a nitidez.
 
 ## Windows (atalhos)
 - **Ligar bot.bat**: dois cliques para ligar (instala tudo na 1ª vez).
